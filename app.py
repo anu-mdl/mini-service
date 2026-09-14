@@ -1,22 +1,123 @@
-"""Mini-Service: сервис коротких ссылок (каркас)."""
-import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+"""Mini-Service: сервис коротких ссылок (URL shortener).
 
-VERSION = "0.1.0"
+Работает только на стандартной библиотеке Python 3.
+Эндпоинты:
+  GET  /health            -> {"status": "ok", "version": ...}
+  POST /api/links         -> {"code": "...", "short_url": "...", "url": "..."}
+  GET  /api/links         -> список всех ссылок
+  GET  /api/links/<code>  -> информация о ссылке (url, переходы)
+  GET  /<code>            -> 302 redirect на исходный URL
+"""
+import json
+import os
+import secrets
+import string
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+VERSION = "0.2.0"
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "8000"))
+CODE_LENGTH = 6
+ALPHABET = string.ascii_letters + string.digits
+
+
+class LinkStorage:
+    """Хранилище ссылок в памяти."""
+
+    def __init__(self):
+        self._links = {}
+
+    def create(self, url):
+        if not is_valid_url(url):
+            raise ValueError("invalid url")
+        code = self._new_code()
+        self._links[code] = {"url": url, "clicks": 0}
+        return code
+
+    def get(self, code):
+        return self._links.get(code)
+
+    def hit(self, code):
+        link = self._links.get(code)
+        if link:
+            link["clicks"] += 1
+        return link
+
+    def all(self):
+        return [{"code": c, **v} for c, v in self._links.items()]
+
+    def _new_code(self):
+        while True:
+            code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+            if code not in self._links:
+                return code
+
+
+def is_valid_url(url):
+    if not isinstance(url, str):
+        return False
+    parsed = urlparse(url)
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+
+
+storage = LinkStorage()
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_version = "MiniService/" + VERSION
+
+    def _send_json(self, status, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
-        if self.path == "/health":
-            body = json.dumps({"status": "ok", "version": VERSION}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(body)
-        else:
-            self.send_response(404)
-            self.end_headers()
+        path = self.path.rstrip("/") or "/"
+        if path == "/health":
+            return self._send_json(200, {"status": "ok", "version": VERSION})
+        if path == "/api/links":
+            return self._send_json(200, storage.all())
+        if path.startswith("/api/links/"):
+            link = storage.get(path[len("/api/links/"):])
+            if link is None:
+                return self._send_json(404, {"error": "not found"})
+            return self._send_json(200, link)
+        link = storage.hit(path.lstrip("/"))
+        if link is None:
+            return self._send_json(404, {"error": "not found"})
+        self.send_response(302)
+        self.send_header("Location", link["url"])
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path.rstrip("/") != "/api/links":
+            return self._send_json(404, {"error": "not found"})
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            data = json.loads(self.rfile.read(length) or b"{}")
+            code = storage.create(data.get("url"))
+        except (ValueError, AttributeError):
+            return self._send_json(400, {"error": "invalid url"})
+        host = self.headers.get("Host", f"localhost:{PORT}")
+        return self._send_json(201, {
+            "code": code,
+            "short_url": f"http://{host}/{code}",
+            "url": data["url"],
+        })
+
+    def log_message(self, fmt, *args):
+        print("%s - %s" % (self.address_string(), fmt % args))
+
+
+def run():
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print(f"Mini-Service {VERSION} listening on http://{HOST}:{PORT}")
+    server.serve_forever()
 
 
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
+    run()
