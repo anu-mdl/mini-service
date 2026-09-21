@@ -14,7 +14,7 @@ Mini-Service — небольшой веб-сервис коротких ссы�
 ```
 python3 app.py
 ```
-Проверка: `curl http://localhost:8000/health`
+Тесты: `python3 -m unittest -v`
 
 ## API
 | Метод | Путь | Описание |
