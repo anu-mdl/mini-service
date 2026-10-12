@@ -6,6 +6,7 @@
   POST /api/links         -> {"code": "...", "short_url": "...", "url": "..."}
   GET  /api/links         -> список всех ссылок
   GET  /api/links/<code>  -> информация о ссылке (url, переходы)
+  DELETE /api/links/<code> -> удаление ссылки
   GET  /api/stats         -> общая статистика (ссылки, переходы)
   GET  /<code>            -> 302 redirect на исходный URL
 """
@@ -44,6 +45,9 @@ class LinkStorage:
         if link:
             link["clicks"] += 1
         return link
+
+    def delete(self, code):
+        return self._links.pop(code, None) is not None
 
     def stats(self):
         return {
@@ -117,6 +121,12 @@ class Handler(BaseHTTPRequestHandler):
             "short_url": f"http://{host}/{code}",
             "url": data["url"],
         })
+
+    def do_DELETE(self):
+        path = self.path.rstrip("/")
+        if path.startswith("/api/links/") and storage.delete(path[len("/api/links/"):]):
+            return self._send_json(200, {"deleted": True})
+        return self._send_json(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
