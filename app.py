@@ -6,6 +6,7 @@
   POST /api/links         -> {"code": "...", "short_url": "...", "url": "..."}
   GET  /api/links         -> список всех ссылок
   GET  /api/links/<code>  -> информация о ссылке (url, переходы)
+  GET  /api/stats         -> общая статистика (ссылки, переходы)
   GET  /<code>            -> 302 redirect на исходный URL
 """
 import json
@@ -15,7 +16,7 @@ import string
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 CODE_LENGTH = 6
@@ -43,6 +44,12 @@ class LinkStorage:
         if link:
             link["clicks"] += 1
         return link
+
+    def stats(self):
+        return {
+            "links": len(self._links),
+            "clicks": sum(v["clicks"] for v in self._links.values()),
+        }
 
     def all(self):
         return [{"code": c, **v} for c, v in self._links.items()]
@@ -81,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, {"status": "ok", "version": VERSION})
         if path == "/api/links":
             return self._send_json(200, storage.all())
+        if path == "/api/stats":
+            return self._send_json(200, storage.stats())
         if path.startswith("/api/links/"):
             link = storage.get(path[len("/api/links/"):])
             if link is None:
