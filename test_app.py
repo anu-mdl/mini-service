@@ -61,6 +61,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(resp.status, 302)
         self.assertEqual(resp.getheader("Location"), "https://github.com")
 
+    def test_stats_and_delete(self):
+        _, body = self.request("POST", "/api/links", {"url": "https://ktu.edu.kz"})
+        code = json.loads(body)["code"]
+        _, body = self.request("GET", "/api/stats")
+        self.assertGreaterEqual(json.loads(body)["links"], 1)
+        resp, _ = self.request("DELETE", "/api/links/" + code)
+        self.assertEqual(resp.status, 200)
+        resp, _ = self.request("GET", "/api/links/" + code)
+        self.assertEqual(resp.status, 404)
+
     def test_bad_request(self):
         resp, _ = self.request("POST", "/api/links", {"url": "bad"})
         self.assertEqual(resp.status, 400)
