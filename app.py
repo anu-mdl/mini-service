@@ -2,7 +2,7 @@
 
 Работает только на стандартной библиотеке Python 3.
 Эндпоинты:
-  GET  /health            -> {"status": "ok", "version": ...}
+  GET  /health            -> {"status": "ok", "version": ..., "uptime": ...}
   POST /api/links         -> {"code": "...", "short_url": "...", "url": "..."}
   GET  /api/links         -> список всех ссылок
   GET  /api/links/<code>  -> информация о ссылке (url, переходы)
@@ -14,6 +14,7 @@ import json
 import os
 import secrets
 import string
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -23,6 +24,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 CODE_LENGTH = 6
 ALPHABET = string.ascii_letters + string.digits
 MAX_URL_LENGTH = 2048
+STARTED_AT = time.time()
 
 
 class LinkStorage:
@@ -90,7 +92,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.rstrip("/") or "/"
         if path == "/health":
-            return self._send_json(200, {"status": "ok", "version": VERSION})
+            return self._send_json(200, {
+                "status": "ok",
+                "version": VERSION,
+                "uptime": int(time.time() - STARTED_AT),
+            })
         if path == "/api/links":
             return self._send_json(200, storage.all())
         if path == "/api/stats":
