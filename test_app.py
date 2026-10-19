@@ -20,6 +20,11 @@ class StorageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 s.create(bad)
 
+    def test_too_long_url(self):
+        s = app.LinkStorage()
+        with self.assertRaises(ValueError):
+            s.create("https://x.kz/" + "a" * app.MAX_URL_LENGTH)
+
     def test_clicks(self):
         s = app.LinkStorage()
         code = s.create("https://example.com")

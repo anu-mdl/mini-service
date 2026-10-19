@@ -22,6 +22,7 @@ HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 CODE_LENGTH = 6
 ALPHABET = string.ascii_letters + string.digits
+MAX_URL_LENGTH = 2048
 
 
 class LinkStorage:
@@ -66,7 +67,7 @@ class LinkStorage:
 
 
 def is_valid_url(url):
-    if not isinstance(url, str):
+    if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
         return False
     parsed = urlparse(url)
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
