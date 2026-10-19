@@ -2,24 +2,29 @@
 
 Работает только на стандартной библиотеке Python 3.
 Эндпоинты:
-  GET  /health            -> {"status": "ok", "version": ...}
+  GET  /health            -> {"status": "ok", "version": ..., "uptime": ...}
   POST /api/links         -> {"code": "...", "short_url": "...", "url": "..."}
   GET  /api/links         -> список всех ссылок
   GET  /api/links/<code>  -> информация о ссылке (url, переходы)
+  DELETE /api/links/<code> -> удаление ссылки
+  GET  /api/stats         -> общая статистика (ссылки, переходы)
   GET  /<code>            -> 302 redirect на исходный URL
 """
 import json
 import os
 import secrets
 import string
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 CODE_LENGTH = 6
 ALPHABET = string.ascii_letters + string.digits
+MAX_URL_LENGTH = 2048
+STARTED_AT = time.time()
 
 
 class LinkStorage:
@@ -44,6 +49,15 @@ class LinkStorage:
             link["clicks"] += 1
         return link
 
+    def delete(self, code):
+        return self._links.pop(code, None) is not None
+
+    def stats(self):
+        return {
+            "links": len(self._links),
+            "clicks": sum(v["clicks"] for v in self._links.values()),
+        }
+
     def all(self):
         return [{"code": c, **v} for c, v in self._links.items()]
 
@@ -55,7 +69,7 @@ class LinkStorage:
 
 
 def is_valid_url(url):
-    if not isinstance(url, str):
+    if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
         return False
     parsed = urlparse(url)
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
@@ -78,9 +92,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.rstrip("/") or "/"
         if path == "/health":
-            return self._send_json(200, {"status": "ok", "version": VERSION})
+            return self._send_json(200, {
+                "status": "ok",
+                "version": VERSION,
+                "uptime": int(time.time() - STARTED_AT),
+            })
         if path == "/api/links":
             return self._send_json(200, storage.all())
+        if path == "/api/stats":
+            return self._send_json(200, storage.stats())
         if path.startswith("/api/links/"):
             link = storage.get(path[len("/api/links/"):])
             if link is None:
@@ -108,6 +128,12 @@ class Handler(BaseHTTPRequestHandler):
             "short_url": f"http://{host}/{code}",
             "url": data["url"],
         })
+
+    def do_DELETE(self):
+        path = self.path.rstrip("/")
+        if path.startswith("/api/links/") and storage.delete(path[len("/api/links/"):]):
+            return self._send_json(200, {"deleted": True})
+        return self._send_json(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
