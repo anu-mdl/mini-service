@@ -1,5 +1,7 @@
 stages:
   - build
+  - test
+  - deploy
 
 default:
   image: python:3.12-slim
@@ -19,3 +21,19 @@ build:
     paths:
       - dist/
     expire_in: 1 week
+
+test:
+  stage: test
+  script:
+    - python -m unittest -v
+
+deploy:
+  stage: deploy
+  script:
+    - echo "Deploying Mini-Service $(cat dist/VERSION) to staging (emulation)..."
+    - ls -l dist/
+    - echo "Deploy finished successfully"
+  environment:
+    name: staging
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
