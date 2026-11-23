@@ -27,6 +27,9 @@ PORT=8080 python3 app.py
 | GET | /api/links/<code> | Информация о ссылке |
 | GET | /<code> | Переход по короткой ссылке (302) |
 
+## CI/CD
+- GitLab CI: `.gitlab-ci.yml`, стадии build → test → deploy (deploy только для main).
+
 ## Команда и роли
 | Участник | Роль | Зона ответственности |
 |---|---|---|
