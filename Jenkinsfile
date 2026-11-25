@@ -28,6 +28,13 @@ pipeline {
                 sh 'python3 -m unittest -v'
             }
         }
+        stage('Deploy') {
+            when { expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' } }
+            steps {
+                echo "Deploying Mini-Service ${APP_VERSION} to staging (emulation)"
+                sh 'ls -l dist/'
+            }
+        }
     }
 
     post {

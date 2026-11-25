@@ -25,10 +25,13 @@ PORT=8080 python3 app.py
 | POST | /api/links | Создать короткую ссылку `{"url": "..."}` |
 | GET | /api/links | Список ссылок |
 | GET | /api/links/<code> | Информация о ссылке |
+| DELETE | /api/links/<code> | Удаление ссылки |
+| GET | /api/stats | Статистика: число ссылок и переходов |
 | GET | /<code> | Переход по короткой ссылке (302) |
 
 ## CI/CD
 - GitLab CI: `.gitlab-ci.yml`, стадии build → test → deploy (deploy только для main).
+- Jenkins: `Jenkinsfile`, стадии Checkout → Build → Test → Deploy, запуск по webhook из GitHub.
 
 ## Команда и роли
 | Участник | Роль | Зона ответственности |
