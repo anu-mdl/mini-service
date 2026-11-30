@@ -33,6 +33,15 @@ PORT=8080 python3 app.py
 - GitLab CI: `.gitlab-ci.yml`, стадии build → test → deploy (deploy только для main).
 - Jenkins: `Jenkinsfile`, стадии Checkout → Build → Test → Deploy, запуск по webhook из GitHub.
 
+### Локальный Jenkins и webhook
+```
+brew install jenkins-lts cloudflared
+brew services start jenkins-lts                     # http://localhost:8080
+cloudflared tunnel --url http://localhost:8080      # публичный адрес для GitHub
+```
+Webhook GitHub: Settings → Webhooks → `https://<адрес-туннеля>/github-webhook/`, событие push.
+Задачи Jenkins: `mini-service-freestyle` (ветка dev), `mini-service-pipeline` (Jenkinsfile, ветка main).
+
 ## Команда и роли
 | Участник | Роль | Зона ответственности |
 |---|---|---|
