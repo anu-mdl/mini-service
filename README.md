@@ -41,6 +41,7 @@ cloudflared tunnel --url http://localhost:8080      # публичный адр�
 ```
 Webhook GitHub: Settings → Webhooks → `https://<адрес-туннеля>/github-webhook/`, событие push.
 Задачи Jenkins: `mini-service-freestyle` (ветка dev), `mini-service-pipeline` (Jenkinsfile, ветка main).
+После смены ветки в задаче Pipeline первую сборку нужно запустить вручную (Build Now): опрос по webhook сравнивает изменения с веткой последней сборки.
 
 ## Команда и роли
 | Участник | Роль | Зона ответственности |
